@@ -1,0 +1,21 @@
+[package]
+name = "malaeloris"
+version = "0.1.0"
+edition = "2021"
+description = "High-throughput ZFS offline block-cloning deduplicator with TLS-enforced live progress console"
+license = "GPL-3.0-only"
+repository = "https://github.com/Eluvixos/malaeloris"
+
+[dependencies]
+blake3 = { version = "1.5", features = ["rayon"] }
+libc = "0.2"
+openssl = "0.10"
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

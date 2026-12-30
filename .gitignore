@@ -1,0 +1,4 @@
+/target/
+.malaeloris-state/
+*.swp
+.DS_Store
