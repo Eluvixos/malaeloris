@@ -28,7 +28,7 @@
     font-family: var(--sans);
     line-height: 1.45;
   }
-  .wrap { max-width: 1220px; margin: 0 auto; padding: 24px 20px 48px; }
+  .wrap { max-width: 1260px; margin: 0 auto; padding: 24px 20px 48px; }
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
     gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
@@ -50,10 +50,12 @@
     border: 1px solid var(--border); color: var(--muted);
   }
   .pill.tls { border-color: rgba(16,185,129,0.45); color: #6ee7b7; }
+  .pill.live { border-color: rgba(56,189,248,0.45); color: #7dd3fc; }
   .btn {
     cursor: pointer; border: 1px solid transparent; border-radius: 7px;
-    padding: 9px 15px; font-size: 13px; font-weight: 600;
-    font-family: var(--sans); transition: 0.15s ease;
+    padding: 8px 14px; font-size: 13px; font-weight: 600;
+    font-family: var(--sans); transition: 0.15s ease; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
   }
   .btn-primary { background: var(--accent); color: #03150e; }
   .btn-primary:hover { background: var(--accent-hover); color: #fff; }
@@ -61,9 +63,9 @@
   .btn-danger:hover { background: rgba(239,68,68,0.28); }
   .btn-ghost { background: var(--panel-alt); border-color: var(--border); color: var(--text); }
   .btn-ghost:hover { border-color: var(--muted); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-  /* Login Gate */
   .login-card {
     max-width: 440px; margin: 56px auto; background: var(--panel);
     border: 1px solid var(--border); border-radius: 12px; padding: 28px;
@@ -80,17 +82,22 @@
   input:focus, select:focus { outline: none; border-color: var(--cyan); }
   .field { margin-bottom: 14px; }
   .alert {
-    padding: 10px 12px; border-radius: 8px; font-size: 12.5px; margin-bottom: 16px;
+    padding: 10px 12px; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px;
   }
   .alert-err { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.45); color: #fecaca; }
   .alert-warn { background: rgba(245,158,11,0.13); border: 1px solid rgba(245,158,11,0.42); color: #fde68a; }
+  .alert-ok { background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.45); color: #a7f3d0; }
 
-  /* Dashboard */
   .hidden { display: none !important; }
   .card {
     background: var(--panel); border: 1px solid var(--border);
     border-radius: 11px; padding: 18px 20px; margin-bottom: 18px;
   }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .card-title { font-weight: 700; font-size: 14px; }
   .progress-header {
     display: flex; justify-content: space-between; align-items: center;
     gap: 12px; margin-bottom: 10px; flex-wrap: wrap;
@@ -102,6 +109,7 @@
     border: 1px solid rgba(56,189,248,0.35);
   }
   .phase-badge.done { background: rgba(16,185,129,0.15); color: #6ee7b7; border-color: rgba(16,185,129,0.4); }
+  .phase-badge.fail { background: rgba(239,68,68,0.15); color: #fca5a5; border-color: rgba(239,68,68,0.4); }
   .bar-track {
     width: 100%; height: 11px; background: #080c12; border-radius: 999px;
     border: 1px solid var(--border); overflow: hidden;
@@ -128,22 +136,38 @@
   }
   @media (max-width: 860px) { .controls-grid { grid-template-columns: 1fr; } }
   .checks-row {
-    display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; align-items: center;
+    display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; align-items: center;
   }
   .checks-row label {
     display: inline-flex; align-items: center; gap: 7px; margin: 0;
-    color: var(--text); font-weight: 500; cursor: pointer; font-size: 13px;
+    color: var(--text); font-weight: 500; cursor: pointer; font-size: 12.5px;
   }
+
+  .split-grid {
+    display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-bottom: 18px;
+  }
+  @media (max-width: 960px) { .split-grid { grid-template-columns: 1fr; } }
 
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: var(--mono); }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(36,49,74,0.7); }
   th { color: var(--muted); font-size: 11px; text-transform: uppercase; background: var(--panel-alt); position: sticky; top: 0; }
-  .log-scroll { max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .log-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
   .tag { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; }
   .tag-ok { background: rgba(16,185,129,0.16); color: #6ee7b7; }
   .tag-dry { background: rgba(56,189,248,0.16); color: #7dd3fc; }
   .tag-warn { background: rgba(245,158,11,0.18); color: #fcd34d; }
   .tag-err { background: rgba(239,68,68,0.18); color: #fca5a5; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: grid; place-items: center; z-index: 50; padding: 16px;
+  }
+  .modal {
+    width: 100%; max-width: 420px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px; padding: 24px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+  .modal h3 { margin: 0 0 12px; font-size: 17px; }
 </style>
 </head>
 <body>
@@ -157,8 +181,10 @@
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="pill live hidden" id="stream-pill">SSE</span>
       <span class="pill tls" id="tls-pill">TLS Enforced</span>
-      <button class="btn btn-ghost hidden" id="logout-btn" type="button">Sign Out</button>
+      <button class="btn btn-ghost btn-sm hidden" id="pw-btn" type="button">Change Password</button>
+      <button class="btn btn-ghost btn-sm hidden" id="logout-btn" type="button">Sign Out</button>
     </div>
   </div>
 
@@ -181,8 +207,35 @@
     <div style="margin-top:16px;font-size:11.5px;color:var(--muted);font-family:var(--mono);word-break:break-all;" id="login-fp"></div>
   </div>
 
+  <!-- Change Password Modal -->
+  <div id="pw-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>Rotate Admin Password</h3>
+      <div id="pw-msg" class="alert hidden"></div>
+      <form id="pw-form">
+        <div class="field">
+          <label for="pw-current">Current Password</label>
+          <input id="pw-current" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="pw-new">New Password (min 12 chars)</label>
+          <input id="pw-new" type="password" autocomplete="new-password" minlength="12" required>
+        </div>
+        <div class="field">
+          <label for="pw-confirm">Confirm New Password</label>
+          <input id="pw-confirm" type="password" autocomplete="new-password" minlength="12" required>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+          <button class="btn btn-ghost" id="pw-cancel" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Authenticated Console View -->
   <div id="app-view" class="hidden">
+    <div id="sys-warnings-box"></div>
     <div id="warnings-box"></div>
 
     <div class="card">
@@ -192,10 +245,11 @@
           <span style="font-family:var(--mono);font-size:13px;" id="target-label">No active job</span>
         </div>
         <div style="font-family:var(--mono);font-size:12.5px;color:var(--muted);">
-          <span id="speed-label">0.0 MiB/s</span> · <span id="elapsed-label">0.0s</span> · <span id="pct-label">0%</span>
+          <span id="speed-label">0.0 MiB/s</span> · <span id="elapsed-label">0.0s</span> · <span id="eta-label">ETA —</span> · <span id="pct-label">0%</span>
         </div>
       </div>
       <div class="bar-track"><div class="bar-fill" id="progress-bar"></div></div>
+      <div id="job-last-err" class="alert alert-err hidden" style="margin-top:12px;margin-bottom:0;"></div>
     </div>
 
     <div class="kpi-grid">
@@ -212,7 +266,7 @@
       <div class="kpi">
         <div class="k-label">Duplicate Extents Linked</div>
         <div class="k-val" id="k-extents">0</div>
-        <div class="k-sub" id="k-groups">0 groups · 0 files deduped</div>
+        <div class="k-sub" id="k-groups">0 groups · 0 coalesced · 0 shared</div>
       </div>
       <div class="kpi">
         <div class="k-label">Kernel Strategy</div>
@@ -227,12 +281,14 @@
       <div class="kpi">
         <div class="k-label">Safety Guards</div>
         <div class="k-val" id="k-skips">0 skips</div>
-        <div class="k-sub" id="k-errs">0 errors · 0 fallback-gated</div>
+        <div class="k-sub" id="k-errs">0 err · 0 meta-skip · 0 gated</div>
       </div>
     </div>
 
     <div class="card">
-      <div style="font-weight:700;font-size:14px;margin-bottom:12px;">Launch / Re-Run Offline Deduplication</div>
+      <div class="card-head">
+        <span class="card-title">Launch / Re-Run Offline Deduplication</span>
+      </div>
       <div id="job-err" class="alert alert-err hidden"></div>
       <form id="job-form">
         <div class="controls-grid">
@@ -266,8 +322,10 @@
           </div>
         </div>
         <div class="checks-row">
-          <label><input id="cfg-dry" type="checkbox"> Dry-Run (simulate savings only)</label>
-          <label><input id="cfg-fallback" type="checkbox"> Allow locked FICLONE/FICLONERANGE fallback (OpenZFS 2.2–2.4 quiescent datasets)</label>
+          <label><input id="cfg-dry" type="checkbox"> Dry-Run (simulate only)</label>
+          <label><input id="cfg-fallback" type="checkbox"> Allow locked FICLONE fallback (OpenZFS 2.2–2.4)</label>
+          <label><input id="cfg-one-fs" type="checkbox"> One filesystem (-x)</label>
+          <label><input id="cfg-ignore-meta" type="checkbox"> Ignore metadata (hardlink mode)</label>
           <div style="margin-left:auto;display:flex;gap:10px;">
             <button class="btn btn-danger" id="cancel-btn" type="button" disabled>Cancel Active Run</button>
             <button class="btn btn-primary" id="start-btn" type="submit">Start Deduplication</button>
@@ -276,23 +334,93 @@
       </form>
     </div>
 
+    <div class="split-grid">
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <span class="card-title">Top Space Savers</span>
+          <div style="display:flex;gap:8px;">
+            <a class="btn btn-ghost btn-sm" href="/api/report.json" download="malaeloris-report.json">Export JSON</a>
+            <a class="btn btn-ghost btn-sm" href="/api/report.csv" download="malaeloris-top-savings.csv">Export CSV</a>
+          </div>
+        </div>
+        <div class="log-scroll" style="max-height:240px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:92px;">Kind</th>
+                <th style="width:95px;">Reclaimed</th>
+                <th>Donor / Sample Target</th>
+              </tr>
+            </thead>
+            <tbody id="top-tbody">
+              <tr><td colspan="3" style="color:var(--muted);">No savings recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <span class="card-title">Top Directories</span>
+        </div>
+        <div class="log-scroll" style="max-height:240px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:95px;">Reclaimed</th>
+                <th style="width:70px;">Extents</th>
+                <th>Directory</th>
+              </tr>
+            </thead>
+            <tbody id="dir-tbody">
+              <tr><td colspan="3" style="color:var(--muted);">No directory breakdown yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <span style="font-weight:700;font-size:14px;">Live Extent &amp; Safety Audit Log</span>
+      <div class="card-head">
+        <span class="card-title">Live Extent &amp; Safety Audit Log</span>
         <span style="font-size:12px;color:var(--muted);font-family:var(--mono);" id="log-count">0 events</span>
       </div>
       <div class="log-scroll">
         <table>
           <thead>
             <tr>
-              <th style="width:105px;">Time</th>
+              <th style="width:100px;">Time</th>
               <th style="width:130px;">Action</th>
-              <th style="width:105px;">Bytes</th>
+              <th style="width:100px;">Bytes</th>
               <th>Path &amp; Details</th>
             </tr>
           </thead>
           <tbody id="log-tbody">
             <tr><td colspan="4" style="color:var(--muted);">Waiting for deduplication events...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Recent Job History</span>
+        <span style="font-size:12px;color:var(--muted);font-family:var(--mono);" id="hist-count">0 runs</span>
+      </div>
+      <div class="log-scroll" style="max-height:210px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:55px;">Job</th>
+              <th style="width:150px;">Finished</th>
+              <th style="width:95px;">Status</th>
+              <th style="width:110px;">Method</th>
+              <th style="width:95px;">Reclaimed</th>
+              <th>Target</th>
+            </tr>
+          </thead>
+          <tbody id="hist-tbody">
+            <tr><td colspan="6" style="color:var(--muted);">No completed runs persisted yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -303,7 +431,9 @@
 <script>
 (() => {
   let csrfToken = "";
+  let bootstrapNotice = false;
   let pollTimer = null;
+  let sse = null;
   let formHydrated = false;
 
   const $ = (id) => document.getElementById(id);
@@ -318,15 +448,66 @@
     return sign + (u === 0 ? n.toString() : n.toFixed(2)) + " " + units[u];
   }
 
+  function fmtDurationMs(ms) {
+    if (ms === null || ms === undefined || ms < 0) return "—";
+    const totalSec = Math.round(ms / 1000);
+    if (totalSec < 60) return (ms / 1000).toFixed(1) + "s";
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) return `${h}h ${m}m ${s}s`;
+    return `${m}m ${s}s`;
+  }
+
   function esc(s) {
     const d = document.createElement("div");
     d.textContent = s == null ? "" : String(s);
     return d.innerHTML;
   }
 
+  function stopLiveStream() {
+    if (sse) { sse.close(); sse = null; }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    $("stream-pill").classList.add("hidden");
+  }
+
+  function startFallbackPolling() {
+    if (pollTimer) return;
+    $("stream-pill").textContent = "POLL";
+    $("stream-pill").classList.remove("hidden");
+    pollStatus();
+    pollTimer = setInterval(pollStatus, 1500);
+  }
+
+  function startLiveStream() {
+    stopLiveStream();
+    if (typeof EventSource === "undefined") {
+      startFallbackPolling();
+      return;
+    }
+    try {
+      sse = new EventSource("/api/events");
+      sse.onopen = () => {
+        $("stream-pill").textContent = "SSE LIVE";
+        $("stream-pill").classList.remove("hidden");
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      };
+      sse.onmessage = (ev) => {
+        try { renderSnapshot(JSON.parse(ev.data)); } catch (_) {}
+      };
+      sse.onerror = () => {
+        if (sse) { sse.close(); sse = null; }
+        startFallbackPolling();
+      };
+    } catch (_) {
+      startFallbackPolling();
+    }
+  }
+
   async function checkSession() {
     const res = await fetch("/api/auth/session", { credentials: "same-origin" });
     const data = await res.json();
+    bootstrapNotice = !!data.bootstrap_notice_present;
     if (data.cert_fingerprint) {
       const shortFp = data.cert_fingerprint.slice(0, 23) + "…";
       $("tls-pill").textContent = "HTTPS · SHA256 " + shortFp;
@@ -342,9 +523,10 @@
   }
 
   function showLogin() {
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    stopLiveStream();
     $("app-view").classList.add("hidden");
     $("logout-btn").classList.add("hidden");
+    $("pw-btn").classList.add("hidden");
     $("login-view").classList.remove("hidden");
   }
 
@@ -352,8 +534,9 @@
     $("login-view").classList.add("hidden");
     $("app-view").classList.remove("hidden");
     $("logout-btn").classList.remove("hidden");
+    $("pw-btn").classList.remove("hidden");
+    startLiveStream();
     pollStatus();
-    if (!pollTimer) pollTimer = setInterval(pollStatus, 800);
   }
 
   $("login-form").addEventListener("submit", async (ev) => {
@@ -375,6 +558,7 @@
       return;
     }
     csrfToken = data.csrf_token || "";
+    bootstrapNotice = !!data.bootstrap_notice_present;
     $("password").value = "";
     showApp();
   });
@@ -389,13 +573,47 @@
     showLogin();
   });
 
+  $("pw-btn").addEventListener("click", () => {
+    $("pw-msg").classList.add("hidden");
+    $("pw-form").reset();
+    $("pw-modal").classList.remove("hidden");
+  });
+  $("pw-cancel").addEventListener("click", () => $("pw-modal").classList.add("hidden"));
+  $("pw-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const cur = $("pw-current").value;
+    const next = $("pw-new").value;
+    const conf = $("pw-confirm").value;
+    const msg = $("pw-msg");
+    if (next !== conf) {
+      msg.className = "alert alert-err";
+      msg.textContent = "New passwords do not match.";
+      return;
+    }
+    const res = await fetch("/api/auth/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+      credentials: "same-origin",
+      body: JSON.stringify({ current_password: cur, new_password: next })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      msg.className = "alert alert-err";
+      msg.textContent = data.error || "Failed updating password.";
+      return;
+    }
+    bootstrapNotice = false;
+    msg.className = "alert alert-ok";
+    msg.textContent = "Admin password updated and bootstrap file securely deleted.";
+    setTimeout(() => { $("pw-modal").classList.add("hidden"); pollStatus(); }, 900);
+  });
+
   async function pollStatus() {
     try {
       const res = await fetch("/api/status", { credentials: "same-origin" });
       if (res.status === 401) { showLogin(); return; }
       if (!res.ok) return;
-      const s = await res.json();
-      renderSnapshot(s);
+      renderSnapshot(await res.json());
     } catch (_) {}
   }
 
@@ -403,14 +621,22 @@
     const phase = (s.phase || "idle").toUpperCase();
     const badge = $("phase-badge");
     badge.textContent = s.job_id > 0 ? `${phase} (#${s.job_id})` : phase;
-    badge.className = "phase-badge" + (s.phase === "completed" ? " done" : "");
+    badge.className = "phase-badge" + (s.phase === "completed" ? " done" : (s.phase === "failed" ? " fail" : ""));
 
     $("target-label").textContent = s.config && s.config.target_path ? s.config.target_path : "Ready";
     $("speed-label").textContent = (s.throughput_mib_s || 0).toFixed(1) + " MiB/s";
-    $("elapsed-label").textContent = ((s.elapsed_ms || 0) / 1000).toFixed(1) + "s";
+    $("elapsed-label").textContent = fmtDurationMs(s.elapsed_ms || 0);
+    $("eta-label").textContent = s.eta_ms != null ? "ETA " + fmtDurationMs(s.eta_ms) : "ETA —";
     const pct = Math.min(100, Math.max(0, s.progress_pct || 0));
     $("pct-label").textContent = pct.toFixed(0) + "%";
     $("progress-bar").style.width = pct + "%";
+
+    if (s.last_error) {
+      $("job-last-err").textContent = s.last_error;
+      $("job-last-err").classList.remove("hidden");
+    } else {
+      $("job-last-err").classList.add("hidden");
+    }
 
     $("k-reclaimed").textContent = fmtBytes(s.bytes_reclaimed || 0);
     if (s.zfs_bclone_saved_delta !== null && s.zfs_bclone_saved_delta !== undefined) {
@@ -428,15 +654,22 @@
     $("k-files").textContent = `${s.files_hashed || 0} / ${s.files_discovered || 0}`;
     $("k-bytes").textContent = `${fmtBytes(s.bytes_hashed || 0)} hashed · ${s.cache_hits || 0} cache hits`;
     $("k-extents").textContent = String(s.extents_deduped || 0);
-    $("k-groups").textContent = `${s.duplicate_groups || 0} groups · ${s.files_deduped || 0} files`;
+    $("k-groups").textContent = `${s.duplicate_groups || 0} grp · ${s.coalesced_extents_merged || 0} merged · ${s.already_shared_extents || 0} shared`;
     $("k-method").textContent = (s.active_kernel_method || "STANDBY").toUpperCase();
     $("k-bs").textContent = `Block alignment: ${fmtBytes(s.effective_block_size || 131072)}`;
+
+    const sysWarns = [...(s.system_warnings || [])];
+    if (bootstrapNotice) {
+      sysWarns.push("Initial plaintext bootstrap credentials file (initial-admin-credentials.txt) still exists on disk. Click 'Change Password' to rotate and securely delete it.");
+    }
+    $("sys-warnings-box").innerHTML = sysWarns.map(w => `<div class="alert alert-warn">${esc(w)}</div>`).join("");
 
     const zctx = s.zfs_after || s.zfs_before;
     if (zctx) {
       $("k-fs").textContent = zctx.is_zfs ? (zctx.dataset || "zfs") : `${zctx.fs_type} (${zctx.mountpoint || "/"})`;
       if (zctx.is_zfs) {
-        $("k-bclone").textContent = `bclone=${zctx.block_cloning_feature || "?"} · snaps=${zctx.snapshot_count} · ratio=${zctx.bclone_ratio || "1.00x"}`;
+        const ver = zctx.zfs_module_version ? ` v${zctx.zfs_module_version}` : "";
+        $("k-bclone").textContent = `bclone=${zctx.block_cloning_feature || "?"}${ver} · snaps=${zctx.snapshot_count} · ratio=${zctx.bclone_ratio || "1.00x"}`;
       } else {
         $("k-bclone").textContent = "Non-ZFS mountpoint";
       }
@@ -445,7 +678,7 @@
     }
 
     $("k-skips").textContent = `${s.skipped_busy_or_changed || 0} skips`;
-    $("k-errs").textContent = `${s.errors_count || 0} errors · ${s.fallback_blocked_extents || 0} fallback-gated`;
+    $("k-errs").textContent = `${s.errors_count || 0} err · ${s.skipped_metadata_mismatch || 0} meta-skip · ${s.fallback_blocked_extents || 0} gated`;
 
     $("start-btn").disabled = !!s.active;
     $("cancel-btn").disabled = !s.active;
@@ -455,29 +688,64 @@
       if (s.config.mode) $("cfg-mode").value = s.config.mode;
       $("cfg-dry").checked = !!s.config.dry_run;
       $("cfg-fallback").checked = !!s.config.allow_clone_fallback;
+      $("cfg-one-fs").checked = !!s.config.one_file_system;
+      $("cfg-ignore-meta").checked = !!s.config.ignore_metadata;
       $("cfg-threads").value = s.config.threads || 0;
       formHydrated = true;
     }
 
+    const tops = s.top_savings || [];
+    $("top-tbody").innerHTML = tops.length === 0
+      ? `<tr><td colspan="3" style="color:var(--muted);">No savings recorded yet.</td></tr>`
+      : tops.map(t => `<tr>
+          <td><span class="tag tag-dry">${esc(t.kind)}</span></td>
+          <td>${esc(fmtBytes(t.reclaimed_bytes))}</td>
+          <td><div style="word-break:break-all;">${esc(t.donor_path)}</div><div style="color:var(--muted);font-size:11px;word-break:break-all;">→ ${esc(t.sample_target)} (${t.copies} copies)</div></td>
+        </tr>`).join("");
+
+    const dirs = s.top_directories || [];
+    $("dir-tbody").innerHTML = dirs.length === 0
+      ? `<tr><td colspan="3" style="color:var(--muted);">No directory breakdown yet.</td></tr>`
+      : dirs.map(d => `<tr>
+          <td>${esc(fmtBytes(d.reclaimed_bytes))}</td>
+          <td>${d.extents_count}</td>
+          <td style="word-break:break-all;">${esc(d.directory)}</td>
+        </tr>`).join("");
+
     const events = s.recent_events || [];
     $("log-count").textContent = `${events.length} recent events`;
-    if (events.length === 0) {
-      $("log-tbody").innerHTML = `<tr><td colspan="4" style="color:var(--muted);">No events recorded yet.</td></tr>`;
-    } else {
-      $("log-tbody").innerHTML = events.map(ev => {
-        const dt = new Date(ev.unix_ms).toLocaleTimeString();
-        let cls = "tag-ok";
-        if (ev.action.includes("DRY")) cls = "tag-dry";
-        else if (ev.action === "WARN") cls = "tag-warn";
-        else if (ev.action === "ERROR") cls = "tag-err";
-        return `<tr>
-          <td>${esc(dt)}</td>
-          <td><span class="tag ${cls}">${esc(ev.action)}</span></td>
-          <td>${ev.bytes ? esc(fmtBytes(ev.bytes)) : "—"}</td>
-          <td><div style="color:var(--text);word-break:break-all;">${esc(ev.path)}</div><div style="color:var(--muted);font-size:11.5px;">${esc(ev.detail)}</div></td>
-        </tr>`;
-      }).join("");
-    }
+    $("log-tbody").innerHTML = events.length === 0
+      ? `<tr><td colspan="4" style="color:var(--muted);">No events recorded yet.</td></tr>`
+      : events.map(ev => {
+          const dt = new Date(ev.unix_ms).toLocaleTimeString();
+          let cls = "tag-ok";
+          if (ev.action.includes("DRY")) cls = "tag-dry";
+          else if (ev.action === "WARN") cls = "tag-warn";
+          else if (ev.action === "ERROR") cls = "tag-err";
+          return `<tr>
+            <td>${esc(dt)}</td>
+            <td><span class="tag ${cls}">${esc(ev.action)}</span></td>
+            <td>${ev.bytes ? esc(fmtBytes(ev.bytes)) : "—"}</td>
+            <td><div style="color:var(--text);word-break:break-all;">${esc(ev.path)}</div><div style="color:var(--muted);font-size:11.5px;">${esc(ev.detail)}</div></td>
+          </tr>`;
+        }).join("");
+
+    const hist = s.job_history || [];
+    $("hist-count").textContent = `${hist.length} runs`;
+    $("hist-tbody").innerHTML = hist.length === 0
+      ? `<tr><td colspan="6" style="color:var(--muted);">No completed runs persisted yet.</td></tr>`
+      : hist.map(h => {
+          const dt = new Date(h.finished_unix_ms).toLocaleString();
+          const cls = h.phase === "completed" ? "tag-ok" : (h.phase === "failed" ? "tag-err" : "tag-warn");
+          return `<tr>
+            <td>#${h.job_id}</td>
+            <td>${esc(dt)}</td>
+            <td><span class="tag ${cls}">${esc(h.phase.toUpperCase())}</span></td>
+            <td>${esc(h.method)}</td>
+            <td>${esc(fmtBytes(h.bytes_reclaimed))}</td>
+            <td style="word-break:break-all;">${esc(h.target_path)}</td>
+          </tr>`;
+        }).join("");
   }
 
   $("job-form").addEventListener("submit", async (ev) => {
@@ -490,7 +758,9 @@
       min_file_size: 4096,
       dry_run: $("cfg-dry").checked,
       allow_clone_fallback: $("cfg-fallback").checked,
-      threads: Number($("cfg-threads").value) || 0
+      threads: Number($("cfg-threads").value) || 0,
+      one_file_system: $("cfg-one-fs").checked,
+      ignore_metadata: $("cfg-ignore-meta").checked
     };
     const res = await fetch("/api/job/start", {
       method: "POST",

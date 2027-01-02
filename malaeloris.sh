@@ -30,24 +30,33 @@ Behavior:
   2. Runs OpenZFS preflight checks on TARGET_PATH (block_cloning feature,
      zfs_bclone_enabled kernel param, recordsize, snapshot pin warnings, and
      baseline bclonesaved pool stats).
-  3. Auto-generates a 10-year ECDSA P-256 self-signed X.509v3 TLS certificate
-     and a 24-character random admin password on first startup, strictly
-     enforcing HTTPS (HTTP requests auto-redirect via 308 + HSTS).
+  3. Checks local nftables / EluvixOS Axonwall rules for the HTTPS listen port
+     and warns immediately if inbound access is blocked.
+  4. Auto-generates a 10-year ECDSA P-256 self-signed X.509v3 TLS certificate
+     with all local interface IPs in SAN, plus a 24-character random admin
+     password on first startup, strictly enforcing HTTPS.
 EOF
   exit 0
 fi
 
-# Detect first non-flag argument as TARGET_PATH for ZFS preflight diagnostics
+# Detect first non-flag argument as TARGET_PATH and parse --listen port for firewall check
 TARGET_PATH=""
-SKIP_NEXT=0
+LISTEN_ADDR="0.0.0.0:8443"
+SKIP_NEXT=""
 for arg in "$@"; do
-  if [[ "$SKIP_NEXT" -eq 1 ]]; then
-    SKIP_NEXT=0
+  if [[ -n "$SKIP_NEXT" ]]; then
+    if [[ "$SKIP_NEXT" == "listen" ]]; then
+      LISTEN_ADDR="$arg"
+    fi
+    SKIP_NEXT=""
     continue
   fi
   case "$arg" in
-    -l|--listen|-s|--state-dir|-m|--mode|-b|--block-size|--min-size|-j|--threads)
-      SKIP_NEXT=1
+    -l|--listen)
+      SKIP_NEXT="listen"
+      ;;
+    -s|--state-dir|-m|--mode|-b|--block-size|--min-size|-j|--threads|--allowed-root|--tls-cert|--tls-key)
+      SKIP_NEXT="other"
       ;;
     -*)
       ;;
@@ -60,6 +69,9 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+LISTEN_PORT="${LISTEN_ADDR##*:}"
+LISTEN_HOST="${LISTEN_ADDR%:*}"
 
 if [[ -n "$TARGET_PATH" ]]; then
   if [[ ! -e "$TARGET_PATH" ]]; then
@@ -92,6 +104,25 @@ if [[ -n "$TARGET_PATH" ]]; then
           echo "[malaeloris.sh] NOTE: $SNAP_CNT snapshot(s) exist on $FS_SRC; blocks pinned by older snapshots only free space once expired." >&2
         fi
       fi
+    fi
+  fi
+fi
+
+# Non-interactive Axonwall / nftables preflight check for non-loopback HTTPS binds
+if [[ "$LISTEN_HOST" != "127.0.0.1" && "$LISTEN_HOST" != "::1" && "$LISTEN_HOST" != "[::1]" && "$LISTEN_PORT" =~ ^[0-9]+$ ]]; then
+  NFT_OUT=""
+  if command -v nft >/dev/null 2>&1; then
+    if [[ "$(id -u)" -eq 0 ]]; then
+      NFT_OUT="$(nft list table inet axonwall 2>/dev/null || true)"
+    elif command -v sudo >/dev/null 2>&1; then
+      NFT_OUT="$(sudo -n nft list table inet axonwall 2>/dev/null || true)"
+    fi
+  fi
+  if [[ -n "$NFT_OUT" ]] && echo "$NFT_OUT" | grep -q "policy drop"; then
+    if ! echo "$NFT_OUT" | grep -E "dport.*accept" | grep -Eq "(^|[^0-9])${LISTEN_PORT}([^0-9]|$)"; then
+      echo "[malaeloris.sh] WARNING: Axonwall firewall ('table inet axonwall') appears to drop TCP port ${LISTEN_PORT}." >&2
+      echo "[malaeloris.sh]   Persistent fix: allow inbound TCP ${LISTEN_PORT} in EluvixOS Web Console (port 2966)." >&2
+      echo "[malaeloris.sh]   Tunnel option : ssh -L ${LISTEN_PORT}:127.0.0.1:${LISTEN_PORT} ${USER:-user}@<host>" >&2
     fi
   fi
 fi

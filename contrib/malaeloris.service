@@ -1,0 +1,20 @@
+[Unit]
+Description=Malaeloris ZFS Offline Block-Cloning Deduplicator & HTTPS Console
+After=network-online.target zfs-mount.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/malaeloris --listen 0.0.0.0:8443 --state-dir /var/lib/malaeloris
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+StateDirectory=malaeloris
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/malaeloris
+
+[Install]
+WantedBy=multi-user.target

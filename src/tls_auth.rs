@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -26,6 +26,7 @@ const PBKDF2_ITERATIONS: usize = 600_000;
 const SESSION_TTL: Duration = Duration::from_secs(12 * 3600);
 const MAX_FAILED_LOGINS: u32 = 8;
 const LOCKOUT_WINDOW: Duration = Duration::from_secs(60);
+const MAX_RATE_LIMIT_ENTRIES: usize = 4096;
 
 #[derive(Debug, Clone)]
 pub struct TlsIdentity {
@@ -33,6 +34,8 @@ pub struct TlsIdentity {
     pub key_path: PathBuf,
     pub sha256_fingerprint: String,
     pub newly_generated: bool,
+    pub custom: bool,
+    pub san_ips: Vec<IpAddr>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -61,11 +64,14 @@ pub struct SessionRecord {
 struct RateBucket {
     failures: u32,
     locked_until: Option<Instant>,
+    last_seen: Instant,
 }
 
 pub struct AuthManager {
     auth_file: PathBuf,
+    creds_notice_file: PathBuf,
     stored: Mutex<StoredAuth>,
+    pbkdf2_gate: Mutex<()>,
     sessions: Mutex<HashMap<String, SessionRecord>>,
     rate_limits: Mutex<HashMap<String, RateBucket>>,
     pub cert_fingerprint: String,
@@ -73,6 +79,41 @@ pub struct AuthManager {
 
 /// Ensures an ECDSA P-256 X.509v3 self-signed certificate and 0600 private key exist in `<state_dir>/tls/`.
 pub fn ensure_tls_identity(state_dir: &Path) -> Result<TlsIdentity, String> {
+    ensure_or_load_tls_identity(state_dir, None, None, false)
+}
+
+/// Loads custom PEM certificate/key when supplied, or ensures/regenerates a self-signed ECDSA P-256 cert
+/// populated with all non-loopback local interface IPs in the X.509v3 SAN extension.
+pub fn ensure_or_load_tls_identity(
+    state_dir: &Path,
+    custom_cert: Option<&Path>,
+    custom_key: Option<&Path>,
+    regenerate: bool,
+) -> Result<TlsIdentity, String> {
+    if custom_cert.is_some() != custom_key.is_some() {
+        return Err("Both --tls-cert and --tls-key must be specified together.".to_string());
+    }
+
+    let san_ips = enumerate_local_interface_ips();
+
+    if let (Some(cert_p), Some(key_p)) = (custom_cert, custom_key) {
+        if !cert_p.exists() {
+            return Err(format!("TLS certificate file not found: {}", cert_p.display()));
+        }
+        if !key_p.exists() {
+            return Err(format!("TLS private key file not found: {}", key_p.display()));
+        }
+        let sha256_fingerprint = compute_cert_fingerprint(cert_p)?;
+        return Ok(TlsIdentity {
+            cert_path: cert_p.to_path_buf(),
+            key_path: key_p.to_path_buf(),
+            sha256_fingerprint,
+            newly_generated: false,
+            custom: true,
+            san_ips,
+        });
+    }
+
     let tls_dir = state_dir.join("tls");
     create_dir_secure(&tls_dir, 0o700)?;
 
@@ -80,33 +121,39 @@ pub fn ensure_tls_identity(state_dir: &Path) -> Result<TlsIdentity, String> {
     let key_path = tls_dir.join("key.pem");
 
     let mut newly_generated = false;
-    if !cert_path.exists() || !key_path.exists() {
-        generate_self_signed_cert(&cert_path, &key_path)?;
+    if regenerate || !cert_path.exists() || !key_path.exists() {
+        generate_self_signed_cert(&cert_path, &key_path, &san_ips)?;
         newly_generated = true;
     } else {
         // Enforce 0600 on existing private key
         let _ = fs::set_permissions(&key_path, fs::Permissions::from_mode(0o600));
     }
 
-    let pem_bytes = fs::read(&cert_path)
-        .map_err(|e| format!("Failed reading TLS certificate {}: {e}", cert_path.display()))?;
-    let x509 = openssl::x509::X509::from_pem(&pem_bytes)
-        .map_err(|e| format!("Invalid TLS certificate PEM: {e}"))?;
-    let digest = x509
-        .digest(MessageDigest::sha256())
-        .map_err(|e| format!("Failed computing cert digest: {e}"))?;
-    let sha256_fingerprint = digest
-        .iter()
-        .map(|b| format!("{b:02X}"))
-        .collect::<Vec<_>>()
-        .join(":");
+    let sha256_fingerprint = compute_cert_fingerprint(&cert_path)?;
 
     Ok(TlsIdentity {
         cert_path,
         key_path,
         sha256_fingerprint,
         newly_generated,
+        custom: false,
+        san_ips,
     })
+}
+
+fn compute_cert_fingerprint(cert_path: &Path) -> Result<String, String> {
+    let pem_bytes = fs::read(cert_path)
+        .map_err(|e| format!("Failed reading TLS certificate {}: {e}", cert_path.display()))?;
+    let x509 = openssl::x509::X509::from_pem(&pem_bytes)
+        .map_err(|e| format!("Invalid TLS certificate PEM: {e}"))?;
+    let digest = x509
+        .digest(MessageDigest::sha256())
+        .map_err(|e| format!("Failed computing cert digest: {e}"))?;
+    Ok(digest
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(":"))
 }
 
 pub fn build_tls_acceptor(identity: &TlsIdentity) -> Result<SslAcceptor, String> {
@@ -128,7 +175,11 @@ pub fn build_tls_acceptor(identity: &TlsIdentity) -> Result<SslAcceptor, String>
     Ok(builder.build())
 }
 
-fn generate_self_signed_cert(cert_path: &Path, key_path: &Path) -> Result<(), String> {
+fn generate_self_signed_cert(
+    cert_path: &Path,
+    key_path: &Path,
+    san_ips: &[IpAddr],
+) -> Result<(), String> {
     let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1)
         .map_err(|e| format!("EC group init failed: {e}"))?;
     let ec_key = EcKey::generate(&group).map_err(|e| format!("EC keygen failed: {e}"))?;
@@ -198,10 +249,8 @@ fn generate_self_signed_cert(cert_path: &Path, key_path: &Path) -> Result<(), St
     }
     san.ip("127.0.0.1");
     san.ip("::1");
-    if let Some(local_ip) = detect_outbound_local_ip() {
-        if local_ip != "127.0.0.1" && local_ip != "::1" {
-            san.ip(&local_ip);
-        }
+    for ip in san_ips {
+        san.ip(&ip.to_string());
     }
     let san_ext = san
         .build(&x509.x509v3_context(None, None))
@@ -244,14 +293,16 @@ impl AuthManager {
                 username: stored.username.clone(),
                 generated_password: None,
                 credentials_file: if creds_notice_file.exists() {
-                    Some(creds_notice_file)
+                    Some(creds_notice_file.clone())
                 } else {
                     None
                 },
             };
             let mgr = Self {
                 auth_file,
+                creds_notice_file,
                 stored: Mutex::new(stored),
+                pbkdf2_gate: Mutex::new(()),
                 sessions: Mutex::new(HashMap::new()),
                 rate_limits: Mutex::new(HashMap::new()),
                 cert_fingerprint,
@@ -260,31 +311,7 @@ impl AuthManager {
         }
 
         let password = generate_random_password(24)?;
-        let mut salt = [0u8; 16];
-        rand_bytes(&mut salt).map_err(|e| format!("CSPRNG failure: {e}"))?;
-        let mut derived = [0u8; 32];
-        pbkdf2_hmac(
-            password.as_bytes(),
-            &salt,
-            PBKDF2_ITERATIONS,
-            MessageDigest::sha256(),
-            &mut derived,
-        )
-        .map_err(|e| format!("PBKDF2 failure: {e}"))?;
-
-        let now_sec = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-
-        let stored = StoredAuth {
-            username: "admin".to_string(),
-            salt_hex: hex_encode(&salt),
-            pbkdf2_sha256_hex: hex_encode(&derived),
-            iterations: PBKDF2_ITERATIONS,
-            created_unix_sec: now_sec,
-        };
-
+        let stored = derive_stored_auth("admin", &password)?;
         let json_bytes = serde_json::to_vec_pretty(&stored).map_err(|e| e.to_string())?;
         write_file_secure(&auth_file, &json_bytes, 0o600)?;
 
@@ -299,11 +326,13 @@ impl AuthManager {
         let info = BootstrapAuthInfo {
             username: "admin".to_string(),
             generated_password: Some(password),
-            credentials_file: Some(creds_notice_file),
+            credentials_file: Some(creds_notice_file.clone()),
         };
         let mgr = Self {
             auth_file,
+            creds_notice_file,
             stored: Mutex::new(stored),
+            pbkdf2_gate: Mutex::new(()),
             sessions: Mutex::new(HashMap::new()),
             rate_limits: Mutex::new(HashMap::new()),
             cert_fingerprint,
@@ -313,6 +342,10 @@ impl AuthManager {
 
     pub fn auth_file_path(&self) -> &Path {
         &self.auth_file
+    }
+
+    pub fn has_bootstrap_credentials_file(&self) -> bool {
+        self.creds_notice_file.exists()
     }
 
     /// Authenticates `username` + `password` with per-peer brute-force throttling and issues `(session_id, csrf_token)`.
@@ -326,6 +359,7 @@ impl AuthManager {
         {
             let mut limits = self.rate_limits.lock().unwrap();
             if let Some(bucket) = limits.get_mut(peer_key) {
+                bucket.last_seen = now;
                 if let Some(until) = bucket.locked_until {
                     if now < until {
                         return Err(LoginError::RateLimited(
@@ -340,28 +374,35 @@ impl AuthManager {
         }
 
         let stored = self.stored.lock().unwrap().clone();
-        let salt = hex_decode(&stored.salt_hex).unwrap_or_default();
-        let expected = hex_decode(&stored.pbkdf2_sha256_hex).unwrap_or_default();
+        let (user_ok, pass_ok) = {
+            // Serialize expensive 600k-iteration PBKDF2 checks to prevent CPU exhaustion DoS.
+            let _gate = self.pbkdf2_gate.lock().unwrap();
+            let salt = hex_decode(&stored.salt_hex).unwrap_or_default();
+            let expected = hex_decode(&stored.pbkdf2_sha256_hex).unwrap_or_default();
 
-        let mut candidate = [0u8; 32];
-        let _ = pbkdf2_hmac(
-            password.as_bytes(),
-            &salt,
-            stored.iterations,
-            MessageDigest::sha256(),
-            &mut candidate,
-        );
-
-        let user_ok = constant_time_str_eq(username.trim(), &stored.username);
-        let pass_ok = expected.len() == candidate.len() && memcmp::eq(&expected, &candidate);
+            let mut candidate = [0u8; 32];
+            let _ = pbkdf2_hmac(
+                password.as_bytes(),
+                &salt,
+                stored.iterations,
+                MessageDigest::sha256(),
+                &mut candidate,
+            );
+            let u = constant_time_str_eq(username.trim(), &stored.username);
+            let p = expected.len() == candidate.len() && memcmp::eq(&expected, &candidate);
+            (u, p)
+        };
 
         if !(user_ok && pass_ok) {
             let mut limits = self.rate_limits.lock().unwrap();
+            prune_rate_limits(&mut limits, now);
             let entry = limits.entry(peer_key.to_string()).or_insert(RateBucket {
                 failures: 0,
                 locked_until: None,
+                last_seen: now,
             });
             entry.failures += 1;
+            entry.last_seen = now;
             if entry.failures >= MAX_FAILED_LOGINS {
                 entry.locked_until = Some(now + LOCKOUT_WINDOW);
             }
@@ -395,6 +436,70 @@ impl AuthManager {
         Ok((sid, csrf))
     }
 
+    /// Rotates the admin password, invalidates all other sessions, and securely deletes
+    /// `initial-admin-credentials.txt` if it still exists.
+    pub fn change_password(
+        &self,
+        active_sid: &str,
+        current_password: &str,
+        new_password: &str,
+    ) -> Result<(), String> {
+        let new_len = new_password.chars().count();
+        if new_len < 12 {
+            return Err("New password must be at least 12 characters long.".to_string());
+        }
+        if new_len > 256 {
+            return Err("New password must be at most 256 characters long.".to_string());
+        }
+
+        let stored_snapshot = self.stored.lock().unwrap().clone();
+        let new_stored = {
+            let _gate = self.pbkdf2_gate.lock().unwrap();
+            let salt = hex_decode(&stored_snapshot.salt_hex).unwrap_or_default();
+            let expected = hex_decode(&stored_snapshot.pbkdf2_sha256_hex).unwrap_or_default();
+
+            let mut candidate = [0u8; 32];
+            pbkdf2_hmac(
+                current_password.as_bytes(),
+                &salt,
+                stored_snapshot.iterations,
+                MessageDigest::sha256(),
+                &mut candidate,
+            )
+            .map_err(|e| format!("PBKDF2 failure: {e}"))?;
+
+            if expected.len() != candidate.len() || !memcmp::eq(&expected, &candidate) {
+                return Err("Current password is incorrect.".to_string());
+            }
+
+            derive_stored_auth(&stored_snapshot.username, new_password)?
+        };
+
+        let json_bytes = serde_json::to_vec_pretty(&new_stored).map_err(|e| e.to_string())?;
+        write_file_secure(&self.auth_file, &json_bytes, 0o600)?;
+
+        *self.stored.lock().unwrap() = new_stored;
+
+        // Revoke all other sessions except the caller's active session.
+        let mut sessions = self.sessions.lock().unwrap();
+        sessions.retain(|sid, _| sid == active_sid);
+
+        // Zero and remove bootstrap plaintext credentials notice.
+        if self.creds_notice_file.exists() {
+            if let Ok(meta) = fs::metadata(&self.creds_notice_file) {
+                let len = meta.len() as usize;
+                if let Ok(mut f) = OpenOptions::new().write(true).open(&self.creds_notice_file) {
+                    let zeroes = vec![0u8; len.max(64).min(4096)];
+                    let _ = f.write_all(&zeroes);
+                    let _ = f.sync_all();
+                }
+            }
+            let _ = fs::remove_file(&self.creds_notice_file);
+        }
+
+        Ok(())
+    }
+
     pub fn validate_session(&self, sid: &str) -> Option<SessionRecord> {
         let now = Instant::now();
         let mut sessions = self.sessions.lock().unwrap();
@@ -418,6 +523,56 @@ impl AuthManager {
 
     pub fn logout(&self, sid: &str) {
         self.sessions.lock().unwrap().remove(sid);
+    }
+}
+
+fn derive_stored_auth(username: &str, password: &str) -> Result<StoredAuth, String> {
+    let mut salt = [0u8; 16];
+    rand_bytes(&mut salt).map_err(|e| format!("CSPRNG failure: {e}"))?;
+    let mut derived = [0u8; 32];
+    pbkdf2_hmac(
+        password.as_bytes(),
+        &salt,
+        PBKDF2_ITERATIONS,
+        MessageDigest::sha256(),
+        &mut derived,
+    )
+    .map_err(|e| format!("PBKDF2 failure: {e}"))?;
+
+    let now_sec = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+
+    Ok(StoredAuth {
+        username: username.to_string(),
+        salt_hex: hex_encode(&salt),
+        pbkdf2_sha256_hex: hex_encode(&derived),
+        iterations: PBKDF2_ITERATIONS,
+        created_unix_sec: now_sec,
+    })
+}
+
+fn prune_rate_limits(limits: &mut HashMap<String, RateBucket>, now: Instant) {
+    limits.retain(|_, b| match b.locked_until {
+        Some(until) => until > now,
+        None => now.saturating_duration_since(b.last_seen) < Duration::from_secs(300),
+    });
+    if limits.len() >= MAX_RATE_LIMIT_ENTRIES {
+        // Evict unlocked entries first, then oldest entry if still full.
+        limits.retain(|_, b| b.locked_until.is_some());
+    }
+    while limits.len() >= MAX_RATE_LIMIT_ENTRIES {
+        let oldest = limits
+            .iter()
+            .min_by_key(|(_, b)| b.last_seen)
+            .map(|(k, _)| k.clone());
+        match oldest {
+            Some(k) => {
+                limits.remove(&k);
+            }
+            None => break,
+        }
     }
 }
 
@@ -493,6 +648,58 @@ fn read_hostname() -> String {
         }
     }
     "localhost".to_string()
+}
+
+/// Enumerates all non-loopback, non-unspecified IPv4 and non-link-local IPv6 addresses across
+/// active network interfaces via `getifaddrs(3)`.
+pub fn enumerate_local_interface_ips() -> Vec<IpAddr> {
+    let mut ips: Vec<IpAddr> = Vec::new();
+    let mut addrs: *mut libc::ifaddrs = std::ptr::null_mut();
+
+    let rc = unsafe { libc::getifaddrs(&mut addrs) };
+    if rc == 0 && !addrs.is_null() {
+        let mut cur = addrs;
+        while !cur.is_null() {
+            let ifa = unsafe { &*cur };
+            if !ifa.ifa_addr.is_null() {
+                let family = unsafe { (*ifa.ifa_addr).sa_family as i32 };
+                if family == libc::AF_INET {
+                    let sin = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in) };
+                    let ip = Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr));
+                    if !ip.is_loopback() && !ip.is_unspecified() && !ip.is_link_local() {
+                        let addr = IpAddr::V4(ip);
+                        if !ips.contains(&addr) {
+                            ips.push(addr);
+                        }
+                    }
+                } else if family == libc::AF_INET6 {
+                    let sin6 = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in6) };
+                    let ip = Ipv6Addr::from(sin6.sin6_addr.s6_addr);
+                    let is_link_local = (ip.segments()[0] & 0xffc0) == 0xfe80;
+                    if !ip.is_loopback() && !ip.is_unspecified() && !is_link_local {
+                        let addr = IpAddr::V6(ip);
+                        if !ips.contains(&addr) {
+                            ips.push(addr);
+                        }
+                    }
+                }
+            }
+            cur = ifa.ifa_next;
+        }
+        unsafe { libc::freeifaddrs(addrs) };
+    }
+
+    if ips.is_empty() {
+        if let Some(ip_str) = detect_outbound_local_ip() {
+            if let Ok(ip) = ip_str.parse::<IpAddr>() {
+                if !ip.is_loopback() && !ip.is_unspecified() {
+                    ips.push(ip);
+                }
+            }
+        }
+    }
+
+    ips
 }
 
 fn detect_outbound_local_ip() -> Option<String> {
